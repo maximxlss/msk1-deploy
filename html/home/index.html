@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>xls.msk.ru</title>
+    <link rel="icon"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230000a8'/%3E%3Ctext x='8' y='12' font-size='11' font-family='monospace' fill='%23ffff55' text-anchor='middle'%3Ex%3C/text%3E%3C/svg%3E">
+    <style>
+        :root {
+            --blue: #0000a8;
+            --cyan: #00a8a8;
+            --gray: #a8a8a8;
+            --white: #fff;
+            --yellow: #ffff55;
+            --black: #000;
+            --green: #54fc54;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+        }
+
+        body {
+            background: var(--black);
+            color: var(--gray);
+            font-family: "Cascadia Mono", "JetBrains Mono", "Fira Mono", Consolas, "Liberation Mono", monospace;
+            font-size: 16px;
+            line-height: 1.35;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        body::after {
+            /* scanlines */
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .13) 0 1px, transparent 1px 3px);
+            z-index: 99;
+        }
+
+        /* ---- menu bar ---- */
+        #menubar {
+            background: var(--cyan);
+            color: var(--black);
+            padding: 0 .5em;
+            display: flex;
+            gap: 1.5em;
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        #menubar span {
+            cursor: default;
+        }
+
+        #menubar span:hover {
+            background: var(--black);
+            color: var(--cyan);
+        }
+
+        #clock {
+            margin-left: auto;
+        }
+
+        /* ---- panels ---- */
+        #panels {
+            flex: 1;
+            display: flex;
+            gap: 0;
+            background: var(--blue);
+            min-height: 0;
+        }
+
+        .panel {
+            flex: 1;
+            border: 4px double var(--gray);
+            border-top: none;
+            margin: 1px;
+            position: relative;
+            padding: 1.6em .5em .5em .5em;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .panel::before {
+            /* top border line, drawn inside the title row */
+            content: "";
+            position: absolute;
+            top: calc(0.675em - 2px);
+            left: 0;
+            right: 0;
+            border-top: 4px double var(--gray);
+        }
+
+        .panel .title {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--blue);
+            padding: 0 .5em;
+            color: var(--gray);
+            white-space: nowrap;
+            z-index: 1;
+        }
+
+        .panel.active .title {
+            background: var(--cyan);
+            color: var(--black);
+        }
+
+        .cols {
+            display: flex;
+            color: var(--yellow);
+            border-bottom: 1px solid var(--gray);
+            padding: 0 .25em;
+        }
+
+        .rows {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .row {
+            display: flex;
+            padding: 0 .25em;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .c-name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            min-width: 0;
+        }
+
+        .c-size {
+            width: 7ch;
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .c-mtime {
+            width: 13ch;
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .row .c-name {
+            color: var(--white);
+        }
+
+        .row.dir .c-name {
+            font-weight: bold;
+        }
+
+        .row.sel {
+            background: var(--cyan);
+        }
+
+        .row.sel>div {
+            color: var(--black);
+        }
+
+        .panel .info {
+            border-top: 1px solid var(--gray);
+            padding: 0 .25em;
+            color: var(--gray);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-shrink: 0;
+        }
+
+        /* ---- command line / hint ---- */
+        #hint {
+            padding: 0 .5em;
+            color: var(--gray);
+            background: var(--black);
+            white-space: nowrap;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        #cmdline {
+            padding: 0 .5em;
+            background: var(--black);
+            color: var(--white);
+            white-space: pre-wrap;
+            word-break: break-all;
+            flex-shrink: 0;
+        }
+
+        #prompt {
+            color: var(--green);
+        }
+
+        #cursor {
+            display: inline-block;
+            width: .6em;
+            height: 1.1em;
+            background: var(--white);
+            vertical-align: text-bottom;
+            animation: blink 1.06s steps(1) infinite;
+        }
+
+        @keyframes blink {
+            50% {
+                opacity: 0;
+            }
+        }
+
+        /* ---- fn keys ---- */
+        #fnbar {
+            display: flex;
+            background: var(--black);
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        #fnbar .fk {
+            flex: 1;
+            display: flex;
+            cursor: pointer;
+            min-width: 0;
+        }
+
+        #fnbar .n {
+            color: var(--white);
+            flex-shrink: 0;
+        }
+
+        #fnbar .l {
+            background: var(--cyan);
+            color: var(--black);
+            flex: 1;
+            padding-left: 1px;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        #fnbar .fk:hover .l {
+            background: var(--yellow);
+        }
+
+        /* ---- dialogs ---- */
+        #overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        #overlay.open {
+            display: flex;
+        }
+
+        .dialog {
+            background: var(--gray);
+            color: var(--black);
+            border: 4px double var(--black);
+            box-shadow: 10px 10px 0 rgba(0, 0, 0, .55);
+            padding: 1.4em 1.2em 1em;
+            position: relative;
+            max-width: min(44em, 92vw);
+            max-height: 88vh;
+            overflow-y: auto;
+            width: 100%;
+            margin: 0 1em;
+        }
+
+        .dialog .dtitle {
+            position: absolute;
+            top: -0.05em;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--gray);
+            padding: 0 .5em;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .dialog h3 {
+            font-size: 1em;
+            margin: .8em 0 .2em;
+        }
+
+        .dialog .warn {
+            background: var(--black);
+            color: var(--yellow);
+            padding: 0 .4em;
+            display: inline-block;
+            margin: .3em 0;
+        }
+
+        .dialog input[type=text] {
+            font: inherit;
+            background: var(--cyan);
+            color: var(--black);
+            border: none;
+            outline: none;
+            padding: 0 .3em;
+            width: 100%;
+        }
+
+        .dialog ::placeholder {
+            color: #006868;
+        }
+
+        .tabs {
+            display: flex;
+            gap: .6em;
+            margin: .8em 0 .4em;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            border: none;
+            font: inherit;
+            background: var(--gray);
+            color: var(--black);
+            cursor: pointer;
+            padding: 0 .4em;
+        }
+
+        .tab.on {
+            background: var(--black);
+            color: var(--white);
+        }
+
+        .urlrow {
+            margin: .35em 0 .8em;
+        }
+
+        .urlrow .lbl {
+            color: #333;
+        }
+
+        .urlbox {
+            display: flex;
+            gap: .5em;
+            align-items: center;
+        }
+
+        .urlbox code {
+            font: inherit;
+            background: var(--blue);
+            color: var(--white);
+            padding: 0 .4em;
+            flex: 1;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .urlbox code a {
+            color: inherit;
+        }
+
+        .btn {
+            font: inherit;
+            border: none;
+            background: var(--cyan);
+            color: var(--black);
+            cursor: pointer;
+            padding: 0 .6em;
+            flex-shrink: 0;
+        }
+
+        .btn:active,
+        .btn.ok {
+            background: var(--yellow);
+        }
+
+        .dialog .foot {
+            text-align: center;
+            margin-top: 1em;
+        }
+
+        .dialog a {
+            color: var(--blue);
+        }
+
+        .dialog iframe {
+            width: 100%;
+            height: 40vh;
+            border: 2px solid var(--black);
+            background: var(--white);
+            margin-top: .6em;
+        }
+
+        .dim {
+            color: #444;
+        }
+
+        @media (max-width: 760px) {
+            body {
+                font-size: 14px;
+            }
+
+            #panels {
+                flex-direction: column;
+            }
+
+            .c-mtime {
+                display: none;
+            }
+
+            #fnbar .fk:nth-child(n+5):not(:last-child) {
+                display: none;
+            }
+
+            #hint {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="menubar">
+        <span>Left</span><span>File</span><span>Command</span><span>Options</span><span>Right</span>
+        <span id="clock"></span>
+    </div>
+
+    <div id="panels">
+        <div class="panel active" id="panel0">
+            <span class="title">/srv/sites</span>
+            <div class="cols">
+                <div class="c-name">Name</div>
+                <div class="c-size">Size</div>
+                <div class="c-mtime">Modify time</div>
+            </div>
+            <div class="rows"></div>
+            <div class="info"></div>
+        </div>
+        <div class="panel" id="panel1">
+            <span class="title">/mnt/links</span>
+            <div class="cols">
+                <div class="c-name">Name</div>
+                <div class="c-size">Size</div>
+                <div class="c-mtime">Modify time</div>
+            </div>
+            <div class="rows"></div>
+            <div class="info"></div>
+        </div>
+    </div>
+
+    <div id="hint">Hint: стрелки/Tab/Enter работают. F1 — помощь, F10 — выход.</div>
+    <div id="cmdline"><span id="prompt">maximxls@msk1:~$ </span><span id="typed"></span><span id="cursor"></span></div>
+    <div id="fnbar"></div>
+
+    <div id="overlay">
+        <div class="dialog" id="dialog"></div>
+    </div>
+
+    <script>
+        "use strict";
+
+        /* ------------------------------ data ------------------------------ */
+
+        const PANELS = [
+            {
+                items: [
+                    { name: "..", size: "UP--DIR", mtime: "", desc: "выше некуда", act: () => hint("bash: cd ..: Permission denied") },
+                    { name: "makenbreak/", dir: true, size: "4096", mtime: "Jul  9 14:06", desc: "игра в браузере — недоделка под курсовую, но поиграть можно", url: "https://makenbreak.xls.msk.ru" },
+                    { name: "codextris/", dir: true, size: "4096", mtime: "Jun 30 03:12", desc: "тетрис — навайбкодил кодексом", url: "https://codextris.xls.msk.ru" },
+                    { name: "tv/", dir: true, size: "4096", mtime: "Jul  9 14:12", desc: "стриминг — Enter, чтобы собрать ссылки", act: openTvDialog },
+                    { name: "key.asc", size: "3187", mtime: "Jul  9 13:37", desc: "публичный ключ", act: openKeyDialog },
+                ],
+            },
+            {
+                items: [
+                    { name: "..", size: "UP--DIR", mtime: "", desc: "выше некуда", act: () => hint("bash: cd ..: Permission denied") },
+                    { name: "writeups", size: "1337", mtime: "Jul  9 04:20", desc: "райтапы", url: "https://writeups.xls.msk.ru" },
+                    { name: "github", size: "255", mtime: "Feb 30 25:61", desc: "github.com/maximxlss", url: "https://github.com/maximxlss" },
+                    { name: "archlinux.gay", size: "777", mtime: "btw", desc: "i use windows btw", url: "https://archlinux.gay" },
+                    { name: "сиплюсплюсговно.рф", size: "-1", mtime: "SIGSEGV", desc: "segmentation fault (core dumped)", url: "https://сиплюсплюсговно.рф" },
+                ],
+            },
+        ];
+
+        const FNKEYS = [
+            ["1", "Help", () => openHelpDialog()],
+            ["2", "Menu", () => hint("меню не завезли")],
+            ["3", "View", () => hint("less: смотреть тут нечего")],
+            ["4", "Edit", () => hint("read-only filesystem")],
+            ["5", "Copy", () => hint("cp: missing file operand")],
+            ["6", "RenMov", () => hint("mv: missing file operand")],
+            ["7", "Mkdir", () => hint("mkdir: permission denied")],
+            ["8", "Delete", () => hint("rm: refusing to operate on '/'")],
+            ["9", "PullDn", () => hint("меню не завезли")],
+            ["10", "Quit", () => openQuitDialog()],
+        ];
+
+        /* ------------------------------ panels ------------------------------ */
+
+        let active = 0;
+        const sel = [1, 1];
+
+        function buildPanels() {
+            PANELS.forEach((p, pi) => {
+                const rows = document.getElementById("panel" + pi).querySelector(".rows");
+                rows.innerHTML = "";
+                p.items.forEach((it, i) => {
+                    const r = document.createElement("div");
+                    r.className = "row" + (it.dir ? " dir" : "");
+                    r.innerHTML = `<div class="c-name"></div><div class="c-size"></div><div class="c-mtime"></div>`;
+                    r.children[0].textContent = (it.dir ? "/" : " ") + it.name;
+                    r.children[1].textContent = it.size;
+                    r.children[2].textContent = it.mtime;
+                    r.onmouseenter = () => { active = pi; sel[pi] = i; renderPanels(); };
+                    r.onclick = () => activate(it);
+                    rows.appendChild(r);
+                });
+            });
+        }
+
+        function renderPanels() {
+            PANELS.forEach((p, pi) => {
+                const el = document.getElementById("panel" + pi);
+                el.classList.toggle("active", pi === active);
+                el.querySelectorAll(".row").forEach((r, i) =>
+                    r.classList.toggle("sel", pi === active && i === sel[pi]));
+                el.querySelector(".info").textContent = p.items[sel[pi]].desc;
+            });
+        }
+
+        function activate(it) {
+            if (it.act) it.act();
+            else if (it.url) window.open(it.url, "_blank");
+        }
+
+        /* ------------------------------ dialogs ------------------------------ */
+
+        const overlay = document.getElementById("overlay");
+        const dialog = document.getElementById("dialog");
+
+        function openDialog(title, html) {
+            dialog.innerHTML = `<span class="dtitle"></span>` + html +
+                `<div class="foot"><button class="btn" onclick="closeDialog()">[ Закрыть (Esc) ]</button></div>`;
+            dialog.querySelector(".dtitle").textContent = " " + title + " ";
+            overlay.classList.add("open");
+        }
+        function closeDialog() {
+            overlay.classList.remove("open");
+            dialog.innerHTML = "";
+        }
+        overlay.onclick = e => { if (e.target === overlay) closeDialog(); };
+
+        /* ------------------------------ tv generator ------------------------------ */
+
+        let tvMode = "webrtc";
+        let tvName = "";
+
+        function openTvDialog() {
+            openDialog("tv.xls.msk.ru", `
+        <h3>Название стрима:</h3>
+        <input type="text" id="tvname" placeholder="mystream" autocomplete="off" spellcheck="false">
+        <div class="tabs">
+            <button class="tab" id="tab-webrtc" onclick="setTvMode('webrtc')">[ WebRTC / OBS ]</button>
+            <button class="tab" id="tab-moq" onclick="setTvMode('moq')">[ MoQ ]</button>
+        </div>
+        <div id="tvout"></div>
+    `);
+            const inp = document.getElementById("tvname");
+            inp.value = tvName;
+            inp.oninput = () => { tvName = inp.value; renderTv(); };
+            inp.focus();
+            renderTv();
+        }
+
+        function setTvMode(m) { tvMode = m; renderTv(); document.getElementById("tvname").focus(); }
+
+        function urlRow(label, url, extra) {
+            return `<div class="urlrow">
+        <div class="lbl">${label}${extra ? ` <span class="dim">— ${extra}</span>` : ""}</div>
+        <div class="urlbox"><code><a href="${url}" target="_blank" rel="noopener">${url}</a></code><button class="btn" onclick="copyUrl(this, '${url}')">[ copy ]</button></div>
+    </div>`;
+        }
+
+        function renderTv() {
+            document.getElementById("tab-webrtc").classList.toggle("on", tvMode === "webrtc");
+            document.getElementById("tab-moq").classList.toggle("on", tvMode === "moq");
+            const out = document.getElementById("tvout");
+            const raw = tvName.trim();
+            if (!raw) { out.innerHTML = `<div class="dim">введи название стрима ↑</div>`; return; }
+            const n = encodeURIComponent(raw);
+            if (tvMode === "webrtc") {
+                const base = "https://tv.xls.msk.ru";
+                out.innerHTML =
+                    urlRow("Стримить из OBS (WHIP)", `${base}/${n}/whip`,
+                        "OBS → Settings → Stream → Service: WHIP, Server: эта ссылка, токен пустой") +
+                    urlRow("Стримить из браузера", `${base}/${n}/publish`) +
+                    urlRow("Смотреть в браузере", `${base}/${n}`);
+            } else {
+                const base = "https://moq.tv.xls.msk.ru";
+                out.innerHTML =
+                    `<div class="warn">⚠ экспериментально — Media over QUIC, нужен свежий chromium, OBS не умеет</div>` +
+                    urlRow("Стримить из браузера", `${base}/${n}/publish`) +
+                    urlRow("Смотреть в браузере", `${base}/${n}`);
+            }
+        }
+
+        function copyUrl(btn, url) {
+            navigator.clipboard.writeText(url).then(() => {
+                btn.textContent = "[ ok! ]";
+                btn.classList.add("ok");
+                setTimeout(() => { btn.textContent = "[ copy ]"; btn.classList.remove("ok"); }, 900);
+            }, () => hint("clipboard: permission denied"));
+        }
+
+        /* ------------------------------ misc dialogs ------------------------------ */
+
+        function openKeyDialog() {
+            openDialog("View: key.asc", `
+        <div>Публичный ключ: <a href="https://key.xls.msk.ru" target="_blank" rel="noopener">key.xls.msk.ru</a></div>
+        <iframe src="https://key.xls.msk.ru" title="key.xls.msk.ru"></iframe>
+    `);
+        }
+
+        function openHelpDialog() {
+            openDialog("Help", `
+        <div>Это <b>xls.msk.ru</b> — домашняя страница maximxls. Сайт, естественно, навайбкожен.</div>
+        <h3>Навигация</h3>
+        <div>Стрелки / Tab / Enter — как в mc. Мышкой тоже можно.</div>
+        <div>В командную строку внизу можно печатать: <b>ls</b>, <b>whoami</b>, <b>uname</b>, <b>exit</b>…</div>
+        <h3>Ссылки</h3>
+        <div>github: <a href="https://github.com/maximxlss" target="_blank" rel="noopener">github.com/maximxlss</a></div>
+    `);
+        }
+
+        function openQuitDialog() {
+            openDialog("Quit", `
+        <div>Do you really want to quit the Midnight Commander?</div>
+        <div class="foot"><button class="btn" onclick="hint('ну и куда ты собрался'); closeDialog()">[ Yes ]</button></div>
+    `);
+        }
+
+        /* ------------------------------ hint / clock ------------------------------ */
+
+        let hintTimer;
+        function hint(msg) {
+            const el = document.getElementById("hint");
+            el.textContent = msg;
+            clearTimeout(hintTimer);
+            hintTimer = setTimeout(() =>
+                el.textContent = "Hint: стрелки/Tab/Enter работают. F1 — помощь, F10 — выход.", 4000);
+        }
+
+        setInterval(() => {
+            document.getElementById("clock").textContent = new Date().toLocaleTimeString("ru-RU");
+        }, 1000);
+
+        /* ------------------------------ command line ------------------------------ */
+
+        let typed = "";
+        const typedEl = document.getElementById("typed");
+
+        const CMDS = {
+            "": () => { },
+            "ls": () => hint(PANELS[active].items.slice(1).map(i => i.name).join("  ")),
+            "help": openHelpDialog,
+            "mc": () => hint("mc is already running"),
+            "whoami": () => hint("maximxls"),
+            "uname": () => hint("Linux msk1 6.6.6-arch1-1 x86_64 GNU/Linux"),
+            "uname -a": () => hint("Linux msk1 6.6.6-arch1-1 x86_64 GNU/Linux"),
+            "neofetch": () => hint("i use arch btw → archlinux.gay"),
+            "clear": () => hint(" "),
+            "exit": openQuitDialog,
+            "sudo rm -rf /": () => hint("rm: it would be stupid to do that, wouldn't it"),
+            "make": () => hint("make: *** No targets specified and no makefile found. Try makenbreak/"),
+            "vim": () => hint(":q!  ...шучу, тут нет vim"),
+            "g++": () => hint("см. сиплюсплюсговно.рф"),
+        };
+
+        function runCmd() {
+            const c = typed.trim();
+            typed = "";
+            typedEl.textContent = "";
+            if (CMDS[c]) CMDS[c]();
+            else if (c.startsWith("cd")) hint("bash: cd: read-only home");
+            else hint(`bash: ${c}: command not found`);
+        }
+
+        /* ------------------------------ keyboard ------------------------------ */
+
+        document.addEventListener("keydown", e => {
+            if (overlay.classList.contains("open")) {
+                if (e.key === "Escape") { e.preventDefault(); closeDialog(); }
+                return;
+            }
+            const items = PANELS[active].items;
+            switch (e.key) {
+                case "ArrowDown": e.preventDefault(); sel[active] = Math.min(sel[active] + 1, items.length - 1); renderPanels(); return;
+                case "ArrowUp": e.preventDefault(); sel[active] = Math.max(sel[active] - 1, 0); renderPanels(); return;
+                case "Tab": e.preventDefault(); active = 1 - active; renderPanels(); return;
+                case "Enter": e.preventDefault(); if (typed) runCmd(); else activate(items[sel[active]]); return;
+                case "F1": e.preventDefault(); openHelpDialog(); return;
+                case "F10": e.preventDefault(); openQuitDialog(); return;
+                case "Backspace": typed = typed.slice(0, -1); typedEl.textContent = typed; return;
+            }
+            if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                typed += e.key;
+                typedEl.textContent = typed;
+            }
+        });
+
+        /* ------------------------------ fn bar ------------------------------ */
+
+        const fnbar = document.getElementById("fnbar");
+        FNKEYS.forEach(([n, label, fn]) => {
+            const el = document.createElement("div");
+            el.className = "fk";
+            el.innerHTML = `<span class="n"></span><span class="l"></span>`;
+            el.children[0].textContent = n;
+            el.children[1].textContent = label;
+            el.onclick = fn;
+            fnbar.appendChild(el);
+        });
+
+        buildPanels();
+        renderPanels();
+    </script>
+</body>
+
+</html>

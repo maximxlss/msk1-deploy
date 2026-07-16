@@ -1,0 +1,38 @@
+services:
+  nginx:
+    image: nginx:1.30.3
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+      - ./njs:/etc/nginx/njs:ro
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - certs:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+
+  certbot:
+    image: certbot/certbot
+    restart: unless-stopped
+    volumes:
+      - certs:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+      - ./certbot/entrypoint.sh:/entrypoint.sh:ro
+    entrypoint: [ "/bin/sh", "/entrypoint.sh" ]
+
+  mediamtx:
+    image: bluenviron/mediamtx:1.19.2
+    restart: unless-stopped
+    ports:
+      - "8189:8189/udp" # webrtc udp
+      - "8892:8892/udp" # moq http3
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - certs:/etc/letsencrypt
+    depends_on:
+      - nginx
+
+volumes:
+  certs:
+  certbot-webroot:
