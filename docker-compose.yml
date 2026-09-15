@@ -36,11 +36,13 @@ services:
   vikunja:
     image: vikunja/vikunja:2.6.0
     restart: unless-stopped
+    # Create a user after startup:
+    # docker compose exec vikunja /app/vikunja/vikunja user create --username <username> --email <email>
     environment:
       VIKUNJA_DATABASE_TYPE: sqlite
       VIKUNJA_DATABASE_PATH: /db/vikunja.db
       VIKUNJA_SERVICE_PUBLICURL: https://vikunja.xls.msk.ru
-      VIKUNJA_SERVICE_ENABLEREGISTRATION: "true"
+      VIKUNJA_SERVICE_ENABLEREGISTRATION: "false"
       VIKUNJA_SERVICE_JWTSECRET: ${VIKUNJA_JWT_SECRET:?set VIKUNJA_JWT_SECRET in .env}
     volumes:
       - vikunja-db:/db
