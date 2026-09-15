@@ -50,5 +50,6 @@ trap 'kill 0' TERM INT
 issue_and_renew tv.xls.msk.ru &
 issue_and_renew moq.tv.xls.msk.ru &
 issue_and_renew photos.goonersolutions.com &
+issue_and_renew vikunja.xls.msk.ru &
 
 wait
